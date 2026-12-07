@@ -1,0 +1,305 @@
+{
+  "name": "Vendor Enquiry Filter",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "enquiry",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "128022ec-22b8-4315-8edc-4cd50ef9deaa",
+      "name": "Enquiry In",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "21632c45-597b-479a-8c67-a214181cabef"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Input arrives from the webhook as { body: {...} }.\nconst item = $input.first().json;\nconst body = item.body || item;\n\n// Enquiry classifier, rules based, no API key needed.\n// This file is the source of the rules engine inside the n8n workflow.\n// The workflow embeds a copy of this logic in its Classify Enquiry node.\n//\n// AI SLOT: when a Gemini key is available, replace this rules block with an\n// AI Classifier node (Gemini) in the workflow. The output shape below must\n// stay the same: score, verdict, reasons, ownerAlert, autoReply.\n// Until then the rules below do the filtering, and they work with zero keys.\n\nfunction classify(input) {\n  const message = String((input && input.message) || '').trim();\n  const sender = (input && input.sender) || 'Unknown';\n  const channel = (input && input.channel) || 'WhatsApp';\n  const vendor = (input && input.vendor) || 'general';\n  const text = message.toLowerCase();\n\n  const signals = [];\n  let score = 0;\n  const has = (...words) => words.some((w) => text.includes(w));\n\n  // Ready to pay, or asking how to pay, or offering a deposit.\n  if (has('i can pay now', 'i will pay now', 'send account', 'send your account', 'send acct', 'how do i pay', 'i want to pay', 'deposit', 'i have paid', 'i just paid', 'transfer now', 'i am ready to pay', 'ready to pay', 'take my money', 'send your acct')) {\n    score += 3;\n    signals.push('ready to pay or deposit');\n  }\n\n  // A budget or an amount, named in the message.\n  if (/\\b(budget|my budget is|i have|i can afford)\\b/.test(text) && /\\d/.test(text)) {\n    score += 2;\n    signals.push('budget mentioned');\n  } else if (/\\b\\d{2,3}k\\b/.test(text) || /\\b\\d{5,}\\b/.test(text)) {\n    score += 1;\n    signals.push('amount mentioned');\n  }\n\n  // Urgency, a date or a deadline.\n  if (has('today', 'tomorrow', 'urgent', 'asap', 'need it for', 'this weekend', 'on saturday', 'on friday', 'this week', 'before friday', 'this evening')) {\n    score += 2;\n    signals.push('urgent timing');\n  }\n\n  // Delivery location given.\n  if (has('lekki', 'ikeja', 'yaba', 'surulere', 'abuja', 'port harcourt', 'ibadan', 'deliver to', 'my address', 'my location', 'deliver')) {\n    score += 1;\n    signals.push('delivery location given');\n  }\n\n  // A specific product, named with detail, not just a category.\n  const productWords = {\n    hair: ['inch', 'bone straight', 'frontal', 'closure', 'bundles', 'wig', 'hd lace', 'dd', 'sdd'],\n    skincare: ['serum', 'ml', 'cream', 'spf', 'toner', 'cleanser', 'vitamin c', 'niacinamide'],\n    fashion: ['size', 'uk ', 'dress', 'sneakers', 'two piece', 'abaya', 'gown', 'set'],\n    gadgets: ['gb', 'iphone', 'samsung', 'watts', 'mah', 'airpods', 'ps5', 'laptop', '128gb', '256gb'],\n  };\n  const words = productWords[vendor] || [];\n  const productNamed = words.some((w) => text.includes(w));\n  if (productNamed) {\n    score += 2;\n    signals.push('specific product named');\n  }\n\n  // Only asking how much, with nothing else. A price plus a product is not this.\n  const priceOnly = /^(how much|price|how much is it|how much is this|price\\?|hw much|how much is the price)/.test(text) && !productNamed && score <= 0;\n  if (priceOnly) {\n    score -= 2;\n    signals.push('only asking how much');\n  }\n\n  // Haggling on price.\n  if (has('last price', 'can you reduce', 'reduce it', 'too expensive', 'too costly', 'my friend sells', 'cheaper', 'what is your last', 'how much last', 'give me discount', 'too much')) {\n    score -= 2;\n    signals.push('haggling on price');\n  }\n\n  // Stalling, will think about it.\n  if (has('i will get back to you', 'let me think', 'i will think about it', 'i will let you know', 'not now', 'maybe later')) {\n    score -= 1;\n    signals.push('stalling');\n  }\n\n  // Greeting only, nothing else.\n  if (/^(hi|hello|hey|good morning|good afternoon|good evening)\\.?$/.test(text)) {\n    score -= 2;\n    signals.push('greeting only');\n  }\n\n  const verdict = score >= 4 ? 'buyer' : 'time waster';\n\n  let ownerAlert = '';\n  let autoReply = '';\n  if (verdict === 'buyer') {\n    ownerAlert = 'Real buyer: ' + sender + ' on ' + channel + '. ' + vendor + ' enquiry, score ' + score + '. They said: ' + message + ' Reply with payment details and confirm delivery.';\n    autoReply = 'Thanks ' + sender + ', we have your order details. We are sending payment details now. Please pay and share the receipt so we confirm your order straight away.';\n  } else {\n    ownerAlert = '';\n    autoReply = 'Thanks for asking. Here is our price list and delivery info. When you are ready to order, send the item name and your delivery address and we will take it from there.';\n  }\n\n  return {\n    sender,\n    channel,\n    vendor,\n    message,\n    score,\n    verdict,\n    reasons: signals,\n    ownerAlert,\n    autoReply,\n    receivedAt: new Date().toISOString(),\n  };\n}\n\nreturn [{ json: classify(body) }];\n"
+      },
+      "id": "a27bd808-ba23-4676-b6e9-09b68ba4a746",
+      "name": "Classify Enquiry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const data = $getWorkflowStaticData('global');\nif (!Array.isArray(data.log)) data.log = [];\nconst r = $input.first().json;\ndata.log.push({\n  receivedAt: r.receivedAt,\n  sender: r.sender,\n  channel: r.channel,\n  vendor: r.vendor,\n  message: String(r.message).slice(0, 200),\n  score: r.score,\n  verdict: r.verdict,\n  reasons: r.reasons,\n});\nif (data.log.length > 500) data.log = data.log.slice(-500);\nreturn [{ json: r }];\n"
+      },
+      "id": "2a9e45ce-a649-444c-943d-2b2cc120a4a6",
+      "name": "Log Enquiry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-score",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 4,
+              "operator": {
+                "type": "number",
+                "operation": "gte",
+                "name": "filter.operator.number.gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "59beb929-9225-4ce7-b4be-ff10af871d34",
+      "name": "Is Real Buyer",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "c0c043f6-70b4-404e-b6ec-e1a0541a89f7",
+      "name": "Respond Buyer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "d8365524-64f2-4d6e-abd9-ab028091425c",
+      "name": "Respond Time Waster",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "digest",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "32bd2940-b47a-4029-ac88-1a76c5460f8b",
+      "name": "Digest Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        700
+      ],
+      "webhookId": "90b47b72-1feb-4023-a6b7-28aeb18f86c6"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const data = $getWorkflowStaticData('global');\nconst log = Array.isArray(data.log) ? data.log : [];\nconst buyers = log.filter((e) => e.verdict === 'buyer');\nconst wasters = log.filter((e) => e.verdict === 'time waster');\nconst byVendor = {};\nfor (const e of log) {\n  byVendor[e.vendor] = (byVendor[e.vendor] || 0) + 1;\n}\nconst lines = [];\nlines.push('Daily digest, vendor enquiry filter.');\nlines.push('Total enquiries: ' + log.length + '. Real buyers: ' + buyers.length + '. Parked: ' + wasters.length + '.');\nlines.push('By vendor: ' + Object.entries(byVendor).map(([k, v]) => k + ' ' + v).join(', '));\nlines.push('');\nlines.push('Real buyers to follow up:');\nfor (const b of buyers.slice(-10)) {\n  lines.push('- ' + b.sender + ' (' + b.vendor + ', score ' + b.score + '): ' + String(b.message).slice(0, 120));\n}\nlines.push('');\nlines.push('Parked, no staff time needed: ' + wasters.length + ' enquiries answered with the price list.');\nreturn [{ json: { digest: lines.join('\\n'), total: log.length, buyers: buyers.length, parked: wasters.length, byVendor, log: log.slice(-50) } }];\n"
+      },
+      "id": "c3dabb7d-3d9a-4684-b9ca-37f15385feed",
+      "name": "Build Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "fd58ebf6-b06d-4174-9411-80333d834a54",
+      "name": "Respond Digest",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        680,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 * * *"
+            }
+          ]
+        }
+      },
+      "id": "e623467c-4798-4e80-9847-fa4e27cc7853",
+      "name": "Daily Digest 6pm",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const data = $getWorkflowStaticData('global');\nconst log = Array.isArray(data.log) ? data.log : [];\nconst buyers = log.filter((e) => e.verdict === 'buyer');\nconst wasters = log.filter((e) => e.verdict === 'time waster');\nconst byVendor = {};\nfor (const e of log) {\n  byVendor[e.vendor] = (byVendor[e.vendor] || 0) + 1;\n}\nconst lines = [];\nlines.push('Daily digest, vendor enquiry filter.');\nlines.push('Total enquiries: ' + log.length + '. Real buyers: ' + buyers.length + '. Parked: ' + wasters.length + '.');\nlines.push('By vendor: ' + Object.entries(byVendor).map(([k, v]) => k + ' ' + v).join(', '));\nlines.push('');\nlines.push('Real buyers to follow up:');\nfor (const b of buyers.slice(-10)) {\n  lines.push('- ' + b.sender + ' (' + b.vendor + ', score ' + b.score + '): ' + String(b.message).slice(0, 120));\n}\nlines.push('');\nlines.push('Parked, no staff time needed: ' + wasters.length + ' enquiries answered with the price list.');\nreturn [{ json: { digest: lines.join('\\n'), total: log.length, buyers: buyers.length, parked: wasters.length, byVendor, log: log.slice(-50) } }];\n"
+      },
+      "id": "551efac4-d341-47fe-94a6-d529be871252",
+      "name": "Build Digest (Scheduled)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## AI classifier slot\n\nThe Classify Enquiry node is rules based and needs no key. When a Gemini key is available, add an AI Classifier node (Gemini) between Classify Enquiry and Log Enquiry. Keep the output shape the same: score, verdict, reasons, ownerAlert, autoReply.",
+        "height": 280,
+        "width": 460,
+        "color": 5
+      },
+      "id": "9c1c53c4-94c5-4ee3-9170-0185e9940278",
+      "name": "AI Classifier Slot",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        460,
+        40
+      ]
+    }
+  ],
+  "connections": {
+    "Enquiry In": {
+      "main": [
+        [
+          {
+            "node": "Classify Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Enquiry": {
+      "main": [
+        [
+          {
+            "node": "Log Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Enquiry": {
+      "main": [
+        [
+          {
+            "node": "Is Real Buyer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Real Buyer": {
+      "main": [
+        [
+          {
+            "node": "Respond Buyer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Time Waster",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Digest Request": {
+      "main": [
+        [
+          {
+            "node": "Build Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Digest": {
+      "main": [
+        [
+          {
+            "node": "Respond Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Digest 6pm": {
+      "main": [
+        [
+          {
+            "node": "Build Digest (Scheduled)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "staticData": null
+}

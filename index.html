@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor Enquiry Filter, live demo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f4f1ea; color: #1c1c1e; }
+  header { background: #111827; color: #fff; padding: 22px 28px 18px; }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: -0.5px; }
+  header p { margin: 6px 0 0; color: #cbd5e1; font-size: 15px; }
+  .demo-tag { display: inline-block; margin-top: 10px; background: #f59e0b; color: #111827; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+  .switcher { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .switcher button { border: 1px solid #475569; background: transparent; color: #e2e8f0; padding: 8px 16px; border-radius: 999px; font-size: 14px; cursor: pointer; }
+  .switcher button.active { background: #22c55e; border-color: #22c55e; color: #052e12; font-weight: 700; }
+  main { padding: 20px 28px 40px; max-width: 1360px; margin: 0 auto; }
+  .how { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .how div { background: #fff; border: 1px solid #e5e0d5; border-radius: 12px; padding: 14px; font-size: 14px; line-height: 1.5; }
+  .how b { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: #6b7280; margin-bottom: 4px; }
+  .stats { display: flex; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .stat { background: #fff; border: 1px solid #e5e0d5; border-radius: 12px; padding: 12px 18px; min-width: 150px; }
+  .stat .num { font-size: 30px; font-weight: 800; line-height: 1; }
+  .stat .lbl { font-size: 13px; color: #6b7280; margin-top: 4px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; align-items: center; }
+  .controls button { border: none; border-radius: 10px; padding: 12px 18px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .btn-rush { background: #16a34a; color: #fff; }
+  .btn-one { background: #111827; color: #fff; }
+  .btn-digest { background: #fff; color: #111827; border: 1px solid #d1d5db !important; }
+  .custom { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .custom input { flex: 1; min-width: 220px; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 15px; }
+  .custom button { border: none; border-radius: 10px; padding: 12px 18px; font-size: 15px; font-weight: 700; cursor: pointer; background: #7c3aed; color: #fff; }
+  .grid { display: grid; grid-template-columns: 300px 1fr 1fr; gap: 16px; align-items: start; }
+  .panel { background: #fff; border: 1px solid #e5e0d5; border-radius: 14px; padding: 16px; }
+  .panel h2 { margin: 0 0 4px; font-size: 17px; }
+  .panel .sub { font-size: 13px; color: #6b7280; margin: 0 0 12px; }
+  .item { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f0ede6; font-size: 14px; }
+  .item:last-child { border-bottom: none; }
+  .item .price { font-weight: 700; white-space: nowrap; }
+  .card { border: 1px solid #e5e0d5; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: #fff; animation: slidein 0.35s ease; }
+  @keyframes slidein { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  .card .who { font-size: 13px; color: #6b7280; }
+  .card .msg { font-size: 15px; margin: 6px 0; line-height: 1.45; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+  .badge.buyer { background: #dcfce7; color: #166534; }
+  .badge.waster { background: #f3f4f6; color: #4b5563; }
+  .badge.checking { background: #fef3c7; color: #92400e; }
+  .score { font-size: 13px; font-weight: 700; margin-left: 6px; }
+  .reasons { font-size: 13px; color: #4b5563; margin: 6px 0 0; }
+  .reply { font-size: 13px; background: #f8fafc; border-left: 3px solid #cbd5e1; padding: 8px 10px; margin-top: 8px; line-height: 1.5; }
+  .reply b { display: block; font-size: 12px; color: #6b7280; margin-bottom: 2px; }
+  .alert { font-size: 13px; background: #f0fdf4; border-left: 3px solid #16a34a; padding: 8px 10px; margin-top: 8px; line-height: 1.5; }
+  .alert b { display: block; font-size: 12px; color: #166534; margin-bottom: 2px; }
+  .empty { font-size: 14px; color: #9ca3af; padding: 10px 0; }
+  #digestPanel { display: none; background: #111827; color: #e2e8f0; border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
+  #status { font-size: 13px; color: #b91c1c; margin-left: 4px; }
+  footer { padding: 0 28px 30px; max-width: 1360px; margin: 0 auto; font-size: 13px; color: #6b7280; line-height: 1.6; }
+  @media (max-width: 1000px) { .how { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vendor Enquiry Filter</h1>
+  <p>Every message answered instantly. Real buyers go straight to the owner. Time wasters get answers and are parked.</p>
+  <span class="demo-tag">LIVE DEMO, NO REAL WHATSAPP CONNECTION</span>
+  <div class="switcher" id="switcher"></div>
+</header>
+<main>
+  <div class="how">
+    <div><b>Step 1</b> A message arrives on WhatsApp or Instagram.</div>
+    <div><b>Step 2</b> The filter scores it, what they want, when they need it, where they are, can they pay now.</div>
+    <div><b>Step 3</b> A real buyer goes to the owner with a short summary. A time waster gets the price list and is parked.</div>
+    <div><b>Step 4</b> The owner gets a daily digest, who bought, who is waiting, who was parked.</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="num" id="statTotal">0</div><div class="lbl">Enquiries received</div></div>
+    <div class="stat"><div class="num" id="statBuyers" style="color:#16a34a">0</div><div class="lbl">Real buyers sent to owner</div></div>
+    <div class="stat"><div class="num" id="statParked" style="color:#6b7280">0</div><div class="lbl">Parked, answered automatically</div></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-rush" onclick="playRush()">Play a rush of enquiries</button>
+    <button class="btn-one" onclick="sendNext()">Send one enquiry</button>
+    <button class="btn-digest" onclick="showDigest()">Show daily digest</button>
+    <span id="status"></span>
+  </div>
+
+  <div class="custom">
+    <input id="senderName" placeholder="Your name" value="You">
+    <input id="customMsg" placeholder="Type your own enquiry and test the filter">
+    <button onclick="sendCustom()">Test this message</button>
+  </div>
+
+  <div id="digestPanel"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2 id="catalogueTitle">Catalogue</h2>
+      <p class="sub">Live prices for this vendor. Switch vendor above, the filter keeps working.</p>
+      <div id="catalogue"></div>
+    </div>
+    <div class="panel">
+      <h2>Incoming enquiries</h2>
+      <p class="sub">Watch each message get filtered in front of you.</p>
+      <div id="stream"><p class="empty">No enquiries yet. Press Play a rush, or send one.</p></div>
+    </div>
+    <div>
+      <div class="panel" style="margin-bottom:16px">
+        <h2>Owner inbox</h2>
+        <p class="sub">Only real buyers land here, with a short summary.</p>
+        <div id="inbox"><p class="empty">No buyers yet.</p></div>
+      </div>
+      <div class="panel">
+        <h2>Parked</h2>
+        <p class="sub">Answered with the price list. No staff time spent.</p>
+        <div id="parked"><p class="empty">Nobody parked yet.</p></div>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  Demo vendor, demo catalogue, demo prices. The filter is real, it runs on n8n on this machine and scores every message you send. For a real client it connects to their own WhatsApp number, their own catalogue and their own bank details. No messages leave this demo.
+</footer>
+
+<script>
+const CATALOGUES = {
+  hair: { label: 'Hair vendor', items: [
+    { name: '26 inch bone straight with frontal', price: '₦285,000' },
+    { name: '22 inch DD bone straight', price: '₦210,000' },
+    { name: 'HD lace frontal 13x4', price: '₦95,000' },
+    { name: '18 inch body wave bundles', price: '₦145,000' },
+  ]},
+  skincare: { label: 'Skincare vendor', items: [
+    { name: 'Vitamin C serum 100ml', price: '₦45,000' },
+    { name: 'Niacinamide toner 200ml', price: '₦28,000' },
+    { name: 'SPF 50 sunscreen 100ml', price: '₦32,000' },
+    { name: 'Gentle cleanser 250ml', price: '₦22,000' },
+  ]},
+  fashion: { label: 'Fashion vendor', items: [
+    { name: 'Two piece set, UK 8 to 16', price: '₦38,000' },
+    { name: 'Abaya with scarf', price: '₦52,000' },
+    { name: 'Sneakers, sizes 38 to 45', price: '₦65,000' },
+    { name: 'Satin gown', price: '₦48,000' },
+  ]},
+  gadgets: { label: 'Gadgets vendor', items: [
+    { name: 'iPhone 13, 128GB', price: '₦620,000' },
+    { name: 'Samsung A55, 256GB', price: '₦485,000' },
+    { name: 'AirPods Pro', price: '₦145,000' },
+    { name: '65W fast charger', price: '₦18,000' },
+  ]},
+};
+
+const SAMPLES = [
+  { channel: 'WhatsApp', message: 'Hi, how much is the 26 inch bone straight with frontal? I need it for Saturday, I am in Lekki, I can pay now', sender: 'Adaeze', vendor: 'hair' },
+  { channel: 'Instagram', message: 'How much', sender: 'Chidi', vendor: 'hair' },
+  { channel: 'WhatsApp', message: 'Last price for the wig? My friend sells it cheaper', sender: 'Blessing', vendor: 'hair' },
+  { channel: 'WhatsApp', message: 'I want the 22 inch DD bone straight, send your account, I will pay now, deliver to Ikeja', sender: 'Tolu', vendor: 'hair' },
+  { channel: 'WhatsApp', message: 'How much is the vitamin C serum 100ml? My budget is 45k and I need it this week, deliver to Surulere', sender: 'Kemi', vendor: 'skincare' },
+  { channel: 'Instagram', message: 'Price?', sender: 'Funke', vendor: 'skincare' },
+  { channel: 'WhatsApp', message: 'I will get back to you, let me think about it', sender: 'Grace', vendor: 'skincare' },
+  { channel: 'Instagram', message: 'Do you have the two piece set in UK 12? I need it for Friday, send account details, I can pay now', sender: 'Ngozi', vendor: 'fashion' },
+  { channel: 'WhatsApp', message: 'Too expensive, can you reduce it?', sender: 'Emeka', vendor: 'fashion' },
+  { channel: 'WhatsApp', message: 'I need the iPhone 13 128gb, how do I pay, deliver to Abuja today', sender: 'Seyi', vendor: 'gadgets' },
+  { channel: 'WhatsApp', message: 'Hi', sender: 'Musa', vendor: 'gadgets' },
+  { channel: 'Instagram', message: 'How much is it', sender: 'Amina', vendor: 'gadgets' },
+  { channel: 'WhatsApp', message: 'Send your account, I want to pay for the HD lace frontal now', sender: 'Ife', vendor: 'hair' },
+  { channel: 'WhatsApp', message: 'What is your last price, can you reduce the cream', sender: 'Dami', vendor: 'skincare' },
+];
+
+let currentVendor = 'hair';
+let nextSample = 0;
+let counts = { total: 0, buyers: 0, parked: 0 };
+
+function renderSwitcher() {
+  const el = document.getElementById('switcher');
+  el.innerHTML = '';
+  Object.keys(CATALOGUES).forEach((key) => {
+    const b = document.createElement('button');
+    b.textContent = CATALOGUES[key].label;
+    if (key === currentVendor) b.className = 'active';
+    b.onclick = () => { currentVendor = key; renderSwitcher(); renderCatalogue(); };
+    el.appendChild(b);
+  });
+}
+
+function renderCatalogue() {
+  const c = CATALOGUES[currentVendor];
+  document.getElementById('catalogueTitle').textContent = c.label + ' catalogue';
+  document.getElementById('catalogue').innerHTML = c.items.map((i) =>
+    '<div class="item"><span>' + i.name + '</span><span class="price">' + i.price + '</span></div>').join('');
+}
+
+function setStatus(msg) { document.getElementById('status').textContent = msg; }
+
+function clearEmpty(id) {
+  const el = document.getElementById(id);
+  const empty = el.querySelector('.empty');
+  if (empty) empty.remove();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function sendEnquiry(sample) {
+  const stream = document.getElementById('stream');
+  clearEmpty('stream');
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = '<div class="who">' + escapeHtml(sample.sender) + ' on ' + escapeHtml(sample.channel) + ' (' + escapeHtml(sample.vendor) + ')</div>' +
+    '<div class="msg">' + escapeHtml(sample.message) + '</div>' +
+    '<span class="badge checking">Filtering...</span>';
+  stream.prepend(card);
+  try {
+    const res = await fetch('/n8n/webhook/enquiry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sample),
+    });
+    const result = await res.json();
+    counts.total++;
+    const isBuyer = result.verdict === 'buyer';
+    if (isBuyer) counts.buyers++; else counts.parked++;
+    document.getElementById('statTotal').textContent = counts.total;
+    document.getElementById('statBuyers').textContent = counts.buyers;
+    document.getElementById('statParked').textContent = counts.parked;
+    const badge = '<span class="badge ' + (isBuyer ? 'buyer' : 'waster') + '">' + (isBuyer ? 'REAL BUYER' : 'PARKED') + '</span>' +
+      '<span class="score">Score ' + result.score + '</span>';
+    const reasons = '<p class="reasons">Why: ' + escapeHtml((result.reasons || []).join(', ')) + '</p>';
+    const reply = '<div class="reply"><b>Auto reply sent</b>' + escapeHtml(result.autoReply || '') + '</div>';
+    card.querySelector('.badge').outerHTML = badge;
+    card.insertAdjacentHTML('beforeend', reasons + reply);
+    const dest = document.createElement('div');
+    dest.className = 'card';
+    dest.innerHTML = '<div class="who">' + escapeHtml(result.sender) + ' on ' + escapeHtml(result.channel) + ' (' + escapeHtml(result.vendor) + ')</div>' +
+      '<div class="msg">' + escapeHtml(result.message) + '</div>' +
+      '<span class="badge ' + (isBuyer ? 'buyer' : 'waster') + '">' + (isBuyer ? 'REAL BUYER' : 'PARKED') + '</span>' +
+      '<span class="score">Score ' + result.score + '</span>' +
+      (isBuyer && result.ownerAlert ? '<div class="alert"><b>Owner alert</b>' + escapeHtml(result.ownerAlert) + '</div>' : '') +
+      '<div class="reply"><b>Auto reply sent</b>' + escapeHtml(result.autoReply || '') + '</div>';
+    if (isBuyer) { clearEmpty('inbox'); document.getElementById('inbox').prepend(dest); }
+    else { clearEmpty('parked'); document.getElementById('parked').prepend(dest); }
+    setStatus('');
+  } catch (e) {
+    card.querySelector('.badge').outerHTML = '<span class="badge waster">FILTER OFFLINE</span>';
+    setStatus('The filter is not running. Start n8n, then try again.');
+  }
+}
+
+function sendNext() {
+  const s = SAMPLES[nextSample % SAMPLES.length];
+  nextSample++;
+  sendEnquiry(s);
+}
+
+async function playRush() {
+  const rush = [SAMPLES[0], SAMPLES[1], SAMPLES[4], SAMPLES[5], SAMPLES[7], SAMPLES[9], SAMPLES[2], SAMPLES[12]];
+  for (const s of rush) {
+    sendEnquiry(s);
+    await new Promise((r) => setTimeout(r, 900));
+  }
+}
+
+function sendCustom() {
+  const msg = document.getElementById('customMsg').value.trim();
+  if (!msg) { setStatus('Type a message first.'); return; }
+  const sender = document.getElementById('senderName').value.trim() || 'You';
+  document.getElementById('customMsg').value = '';
+  sendEnquiry({ channel: 'WhatsApp', message: msg, sender, vendor: currentVendor });
+}
+
+async function showDigest() {
+  const panel = document.getElementById('digestPanel');
+  panel.style.display = 'block';
+  panel.textContent = 'Loading digest...';
+  try {
+    const res = await fetch('/n8n/webhook/digest');
+    const data = await res.json();
+    panel.textContent = data.digest || 'No enquiries logged yet.';
+  } catch (e) {
+    panel.textContent = 'The filter is not running. Start n8n, then try again.';
+  }
+}
+
+document.getElementById('customMsg').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendCustom(); });
+renderSwitcher();
+renderCatalogue();
+</script>
+</body>
+</html>
